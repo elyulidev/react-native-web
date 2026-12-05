@@ -4,152 +4,195 @@ export const conference21: CurriculumTopic = {
 	id: "conf-21",
 	title: "Conf. 21: Migrações",
 	content: [
-		{ type: "heading", text: "Geração e Aplicação de Migrações" },
+		{ type: "heading", text: "Evolução do Esquema com Migrações" },
 		{
 			type: "paragraph",
-			text: "Objetivo: Compreender o conceito de migrações de banco de dados, aprender a gerar arquivos de migração com Drizzle Kit a partir de mudanças no esquema e aplicar essas migrações de forma segura na aplicação.",
+			text: "Objetivo: entender o que acontece quando o esquema muda **depois** da primeira migração, com dados reais já guardados no dispositivo. Na conferência 18 criaste a migração inicial sobre uma base vazia; aqui vemos como evolui sem perder o que o utilizador já tem.",
 		},
 		{ type: "divider" },
 
-		{ type: "subtitle", text: "1. O que são Migrações?" },
+		{ type: "subtitle", text: "1. O esquema muda; os dados não se podem perder" },
 		{
 			type: "paragraph",
-			text: "Imagine que sua aplicação já está em produção e você precisa adicionar uma nova coluna à sua tabela de usuários. Você não pode simplesmente apagar o banco de dados e começar de novo, pois perderia todos os dados dos usuários! É aqui que entram as migrações.",
+			text: "Imagina que a tua app já está publicada e milhares de utilizadores têm dados. Agora queres acrescentar uma coluna a `users_table`. Não podes apagar a base e começar de novo: perderias tudo. Também não podes mexer na base à mão em cada telefone. A migração resolve exatamente isso.",
 		},
 		{
 			type: "paragraph",
-			text: "Uma migração é um arquivo (geralmente SQL) que contém as instruções para atualizar o esquema de um banco de dados de uma versão para outra de forma segura, sem perder dados. O Drizzle Kit automatiza a criação desses arquivos para nós.",
+			text: "Uma migração é um passo ordenado de uma versão do esquema para a seguinte. O `drizzle-kit` **gera-a** na tua máquina; o `useMigrations` **aplica-a** no dispositivo ao arrancar. Esse circuito já o montaste na 18.",
+		},
+		{
+			type: "callout",
+			alertType: "info",
+			text: "Não repetimos o da 18: `driver: 'expo'` em `drizzle.config.ts`, `metro.config.js` e `babel.config.js` para ler os `.sql`, e `useMigrations` em `src/app/_layout.tsx` já estão feitos. Esta conferência é sobre o que acontece quando o esquema **muda**.",
 		},
 		{ type: "divider" },
 
+		{ type: "subtitle", text: "2. A segunda migração: `bun run generate`" },
 		{
-			type: "subtitle",
-			text: "2. Gerando Migrações com `drizzle-kit generate`",
+			type: "paragraph",
+			text: "Supõe que queres acrescentar `age` a `users_table`. Primeiro editas o esquema:",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `// db/schema.ts
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+export const usersTable = sqliteTable('users_table', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  age: integer('age').notNull().default(0), // <-- nova coluna
+  email: text('email').notNull().unique(),
+});`,
 		},
 		{
 			type: "paragraph",
-			text: "Sempre que alterares o teu `db/schema.ts` (acrescentar uma tabela, modificar uma coluna, etc.), tens de gerar uma nova migração. Para isso usamos o script que criámos na conferência anterior.",
+			text: "Depois corres o script que criaste na 18:",
 		},
 		{ type: "code", language: "bash", code: "bun run generate" },
-		{ type: "paragraph", text: "Este comando fará duas coisas:" },
+		{
+			type: "paragraph",
+			text: "O Drizzle Kit compara o teu `schema.ts` com o último estado que guardou em `drizzle/meta/` e escreve um ficheiro novo, `0001_xxx.sql`, só com a alteração. Para este caso, o conteúdo é exatamente:",
+		},
+		{
+			type: "code",
+			language: "sql",
+			code: `-- drizzle/0001_xxx.sql
+ALTER TABLE \`users_table\` ADD \`age\` integer DEFAULT 0 NOT NULL;`,
+		},
+		{
+			type: "callout",
+			alertType: "tip",
+			text: "O sufixo `xxx` do nome é aleatório, mas o **número** não: `0000`, `0001`, `0002` marcam a ordem. Nunca renomeies nem reordenes esses ficheiros: a ordem é o que garante que as migrações se aplicam em sequência.",
+		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "3. O que gera cada tipo de alteração" },
+		{
+			type: "paragraph",
+			text: "Nem todas as alterações produzem o mesmo SQL, e convém saber qual te vai calhar:",
+		},
 		{
 			type: "list",
 			items: [
-				"Comparará o estado atual do seu `schema.ts` com o último estado conhecido (salvo na pasta `drizzle`).",
-				"Gerará um novo arquivo `.sql` dentro da pasta `drizzle` com as declarações SQL necessárias para aplicar as alterações. Por exemplo, `ALTER TABLE users ADD COLUMN...`.",
+				"**Acrescentar uma coluna**: `ALTER TABLE ... ADD ...`. Simples.",
+				"**Apagar uma coluna**: `ALTER TABLE ... DROP COLUMN ...`. Simples, mas **perde os dados** dessa coluna.",
+				"**Mudar o tipo ou uma restrição**: o SQLite não suporta `ALTER COLUMN`, por isso o Drizzle Kit **recria a tabela** completa.",
 			],
 		},
 		{
 			type: "callout",
 			alertType: "warning",
-			text: "É uma boa prática revisar o arquivo SQL gerado para garantir que as alterações são as que você espera antes de aplicá-las.",
+			text: "Acrescentar uma coluna `notNull` **sem default** falha se a tabela já tiver linhas: o SQLite devolve `Cannot add a NOT NULL column with default value NULL`. Se a coluna é obrigatória, dá-lhe um `.default(...)` ou torna-a nullable. Por isso no exemplo `age` leva `.default(0)`.",
+		},
+		{
+			type: "paragraph",
+			text: "Apagar uma coluna sai assim tão curto, e é irreversível para os dados que tinha:",
+		},
+		{
+			type: "code",
+			language: "sql",
+			code: `-- drizzle/0002_xxx.sql
+ALTER TABLE \`users_table\` DROP COLUMN \`name\`;`,
+		},
+		{
+			type: "paragraph",
+			text: "Uma mudança de tipo, em contrapartida, gera uma recriação. Se passares `age` de `integer` para `text`, o ficheiro traz todo este bloco:",
+		},
+		{
+			type: "code",
+			language: "sql",
+			code: `-- drizzle/0003_xxx.sql
+PRAGMA foreign_keys=OFF;--> statement-breakpoint
+CREATE TABLE \`__new_users_table\` (
+  \`id\` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+  \`name\` text NOT NULL,
+  \`age\` text,
+  \`email\` text NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO \`__new_users_table\`("id", "name", "age", "email") SELECT "id", "name", "age", "email" FROM \`users_table\`;--> statement-breakpoint
+DROP TABLE \`users_table\`;--> statement-breakpoint
+ALTER TABLE \`__new_users_table\` RENAME TO \`users_table\`;--> statement-breakpoint
+PRAGMA foreign_keys=ON;--> statement-breakpoint
+CREATE UNIQUE INDEX \`users_table_email_unique\` ON \`users_table\` (\`email\`);`,
+		},
+		{
+			type: "callout",
+			alertType: "info",
+			text: "Lê esse bloco com atenção: cria `__new_users_table`, copia as linhas com `INSERT ... SELECT`, apaga a velha, renomeia a nova e recria o índice. E copia **só as colunas que aparecem no `SELECT`**. Se acrescentares uma coluna à mão no esquema e não regenerares, a recriação pode deixá-la de fora. Por isso o passo de rever o SQL gerado não é opcional.",
 		},
 		{ type: "divider" },
 
+		{ type: "subtitle", text: "4. O histórico: como sabe que migração já correu" },
 		{
-			type: "subtitle",
-			text: "3. Aplicando Migrações em Tempo de Execução no Expo",
+			type: "paragraph",
+			text: "Na tua máquina, `drizzle/meta/_journal.json` guarda o índice ordenado de migrações, cada uma com um `when` (um timestamp). Esse journal viaja empacotado em `drizzle/migrations.js`.",
 		},
 		{
 			type: "paragraph",
-			text: "Ao contrário do desenvolvimento web, onde podias aplicar migrações pela linha de comandos, numa aplicação móvel a base de dados de cada utilizador está no seu próprio dispositivo. Por isso, temos de aplicar as migrações quando a aplicação arranca.",
+			text: "No dispositivo, o Drizzle mantém uma tabela própria, `__drizzle_migrations`, com `id`, `hash` e `created_at`. Ao arrancar, o `useMigrations` lê o último `created_at`, compara-o com o `when` do journal e executa **só as migrações mais novas** que esse valor. As que já correram não se repetem.",
 		},
 		{
-			type: "paragraph",
-			text: "O Drizzle ORM para Expo fornece um hook personalizado, `useMigrations`, que cuida disso de forma automática e segura.",
+			type: "callout",
+			alertType: "warning",
+			text: "Por isso **nunca edites nem apagues uma migração que já foi publicada**: já correu nos telefones e o journal não a vai voltar a executar, portanto a tua alteração não chega a ninguém. Se te enganaste, acrescenta uma migração nova que corrija o estado.",
 		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "5. `generate` sim, `push` não" },
 		{
 			type: "paragraph",
-			text: "Primeiro precisamos de configurar o `babel` e o `metro` para que consigam importar ficheiros `.sql`.",
+			text: "Na documentação web do Drizzle vais ver `drizzle-kit push`, que empurra o esquema direto para uma base viva. No Expo isso é impossível: a base está no dispositivo e o Kit não tem forma de lá chegar. O comando simplesmente recusa:",
 		},
+		{ type: "code", language: "bash", code: "bunx drizzle-kit push" },
 		{
 			type: "code",
-			language: "javascript",
-			code: `
-// metro.config.js
-const { getDefaultConfig } = require('expo/metro-config');
-const config = getDefaultConfig(__dirname);
-config.resolver.sourceExts.push('sql'); // Adicionar esta linha
-module.exports = config;
-
-// babel.config.js
-module.exports = function(api) {
-  api.cache(true);
-  return {
-    presets: ['babel-preset-expo'],
-    plugins: [["inline-import", { "extensions": [".sql"] }]] // Adicionar esta linha
-  };
-};
-`,
+			language: "text",
+			code: `Error  You can't use 'push' command with Expo SQLite`,
 		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "Se um tutorial te diz para correr `push` num projeto Expo, esse tutorial não é para este stack. Aqui o único caminho é `generate` + `useMigrations`.",
+		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "6. O ciclo completo" },
 		{
 			type: "paragraph",
-			text: "Depois, no layout raiz —`src/app/_layout.tsx`, o ficheiro que o Expo Router renderiza ao arrancar a app— envolvemos a navegação com o hook. Já o deixámos assim na conferência 18; aqui revemo-lo porque é o ponto exato onde as migrações são aplicadas:",
-		},
-		{
-			type: "code",
-			language: "tsx",
-			code: `
-// src/app/_layout.tsx
-import { Stack } from 'expo-router';
-import { Text, View } from 'react-native';
-import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import { db } from '../../db';
-import migrations from '../../drizzle/migrations';
-
-export default function RootLayout() {
-  const { success, error } = useMigrations(db, migrations);
-
-  if (error) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <Text>Erro de migração: {error.message}</Text>
-      </View>
-    );
-  }
-
-  if (!success) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>A aplicar migrações...</Text>
-      </View>
-    );
-  }
-
-  // Só aqui a app pode montar ecrãs:
-  // a base de dados já está atualizada.
-  return <Stack />;
-}
-`,
+			text: "Quando o esquema muda, a ordem é sempre a mesma:",
 		},
 		{
 			type: "list",
 			items: [
-				"**`useMigrations(db, migrations)`**: Este hook revê a base de dados do utilizador, verifica que migrações já foram aplicadas e executa apenas as que faltam.",
-				"**`success`**: Torna-se `true` assim que todas as migrações pendentes foram aplicadas corretamente.",
-				"**`error`**: Conterá um objeto de erro se algo correr mal durante o processo.",
+				"Editas `db/schema.ts`.",
+				"Corres `bun run generate`.",
+				"Revês o `.sql` gerado, sobretudo se houver `DROP` ou uma recriação de tabela.",
+				"Fazes commit da pasta `drizzle/` junto com a alteração do esquema.",
+				"A app aplica o pendente ao arrancar, com `useMigrations`.",
 			],
 		},
 		{ type: "divider" },
 
-		{ type: "heading", text: "Teste os seus conhecimentos!" },
+		{ type: "heading", text: "Testa os teus conhecimentos!" },
 		{
 			type: "quiz",
 			questions: [
 				{
 					question:
-						"Qual é o propósito principal de uma migração de banco de dados?",
+						"Qual é o propósito principal de uma migração de base de dados?",
 					options: [
-						"Fazer um backup dos dados.",
-						"Atualizar o esquema do banco de dados de forma segura sem perder dados.",
-						"Popular o banco de dados com dados de teste.",
+						"Fazer uma cópia de segurança dos dados.",
+						"Atualizar o esquema da base de dados de forma segura sem perder dados.",
+						"Popular a base de dados com dados de teste.",
 						"Otimizar as consultas SQL.",
 					],
 					correctAnswer: 1,
 				},
 				{
 					question:
-						"Qual comando do Drizzle Kit é utilizado para criar um arquivo de migração SQL com base nas alterações do esquema?",
+						"Qual comando do Drizzle Kit é utilizado para criar um ficheiro de migração SQL com base nas alterações do esquema?",
 					options: [
 						"drizzle-kit push",
 						"drizzle-kit apply",
@@ -160,25 +203,36 @@ export default function RootLayout() {
 				},
 				{
 					question:
-						"Em uma aplicação Expo, quando e como as migrações são aplicadas ao banco de dados do usuário?",
+						"Numa aplicação Expo, quando e como as migrações são aplicadas à base de dados do utilizador?",
 					options: [
-						"Manualmente pelo usuário nas configurações.",
-						"São aplicadas em tempo de execução ao iniciar o aplicativo, usando o hook `useMigrations`.",
-						"Automaticamente ao compilar o aplicativo.",
+						"Manualmente pelo utilizador nas configurações.",
+						"São aplicadas em tempo de execução ao iniciar a app, usando o hook `useMigrations`.",
+						"Automaticamente ao compilar a app.",
 						"Não são aplicadas em produção, apenas em desenvolvimento.",
 					],
 					correctAnswer: 1,
 				},
 				{
 					question:
-						"O que o hook `useMigrations` retorna enquanto as migrações ainda estão sendo aplicadas?",
+						"O que devolve o hook `useMigrations` enquanto as migrações estão a ser aplicadas?",
 					options: [
-						"`{ success: false, error: null }`",
-						"`{ success: true, error: null }`",
+						"`{ success: false }`",
+						"`{ success: true }`",
 						"`{ success: false, error: 'pending' }`",
-						"Não retorna nada até terminar.",
+						"Não devolve nada até terminar.",
 					],
 					correctAnswer: 0,
+				},
+				{
+					question:
+						"Se alterares o tipo de uma coluna existente, o que gera o Drizzle Kit?",
+					options: [
+						"Um `ALTER TABLE ... ALTER COLUMN`.",
+						"Uma recriação da tabela: cria uma nova, copia os dados, apaga a velha e renomeia-a.",
+						"Nada, o SQLite fá-lo sozinho.",
+						"Um `DROP TABLE` e um `CREATE TABLE` sem copiar dados.",
+					],
+					correctAnswer: 1,
 				},
 			],
 		},
