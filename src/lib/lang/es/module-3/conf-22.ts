@@ -7,123 +7,157 @@ export const conference22: CurriculumTopic = {
 		{ type: "heading", text: "Operaciones CRUD: Crear y Leer Datos" },
 		{
 			type: "paragraph",
-			text: "Objetivo: Aprender a realizar las dos primeras operaciones fundamentales de CRUD (Create, Read, Update, Delete) utilizando Drizzle ORM para insertar nuevos datos en la base de datos y consultarlos.",
+			text: "Objetivo: hacer las dos primeras operaciones de CRUD (Create, Read, Update, Delete) sobre la tabla que ya tenés definida: insertar filas y consultarlas con Drizzle ORM.",
+		},
+		{
+			type: "callout",
+			alertType: "info",
+			text: "No volvemos a montar la conexión: `db/index.ts` ya quedó listo en la conferencia 20, con `drizzle(expoDb, { schema })` y el `PRAGMA foreign_keys = ON`. Acá importás `db` y trabajás. La tabla es `usersTable` (`users_table`), con `name`, `age` y `email`.",
 		},
 		{ type: "divider" },
 
-		{
-			type: "subtitle",
-			text: "1. Estableciendo la Conexión a la Base de Datos",
-		},
+		{ type: "subtitle", text: "1. Crear datos (INSERT)" },
 		{
 			type: "paragraph",
-			text: "Antes de poder interactuar con la base de datos, necesitamos una instancia de cliente de Drizzle. Es una buena práctica crear un archivo centralizado para esto, por ejemplo, `db/index.ts`.",
+			text: "Para insertar una fila usás `db.insert()`. El ejemplo va desde una pantalla en `src/app/`, por eso el import sube dos niveles hasta `db/`.",
 		},
 		{
 			type: "code",
 			language: "typescript",
-			code: `
-// db/index.ts
-import * as SQLite from 'expo-sqlite';
-import { drizzle } from 'drizzle-orm/expo-sqlite';
-import * as schema from './schema'; // Importa todo desde tu schema
-
-// Abre la base de datos
-const expoDb = SQLite.openDatabaseSync('db.db');
-
-// Crea la instancia de Drizzle, pasando la conexión y el schema
-export const db = drizzle(expoDb, { schema });
-`,
-		},
-		{
-			type: "paragraph",
-			text: "Ahora, podemos importar esta instancia `db` en cualquier parte de nuestra aplicación para realizar operaciones en la base de datos.",
-		},
-		{ type: "divider" },
-
-		{ type: "subtitle", text: "2. Creando Datos (INSERT)" },
-		{
-			type: "paragraph",
-			text: "Para insertar una nueva fila en una tabla, usamos el método `db.insert()`.",
-		},
-		{
-			type: "code",
-			language: "typescript",
-			code: `
-import { db } from './db';
-import { users } from './db/schema';
+			code: `// src/app/index.tsx
+import { db } from '../../db';
+import { usersTable } from '../../db/schema';
 
 async function createUser() {
   try {
-    const newUser = {
-      fullName: 'Jane Doe',
-      email: 'jane.doe@example.com',
-    };
-
-    // El método insert devuelve un array con los resultados
-    const result = await db.insert(users).values(newUser).returning();
+    const result = await db
+      .insert(usersTable)
+      .values({
+        name: 'Jane Doe',
+        age: 30,
+        email: 'jane.doe@example.com',
+      })
+      .returning();
 
     console.log('Usuario creado:', result[0]);
-    // Salida: { id: 1, fullName: 'Jane Doe', email: 'jane.doe@example.com' }
+    // { id: 1, name: 'Jane Doe', age: 30, email: 'jane.doe@example.com' }
   } catch (error) {
     console.error('Error creando usuario:', error);
   }
-}
-`,
+}`,
 		},
 		{
 			type: "list",
 			items: [
-				"**`db.insert(users)`**: Le decimos a Drizzle que queremos insertar en la tabla `users`.",
-				"**`.values(newUser)`**: Pasamos un objeto (o un array de objetos) con los datos a insertar. Las claves del objeto deben coincidir con los nombres de las propiedades en tu `schema.ts`.",
-				"**`.returning()`**: Este método es muy útil. Le pide a Drizzle que, después de insertar, devuelva la fila completa que se acaba de crear, incluyendo el `id` autogenerado.",
+				"**`db.insert(usersTable)`**: apunta a la tabla donde querés insertar.",
+				"**`.values({ ... })`**: el objeto con los datos. Las claves son las **propiedades** del esquema (`name`, `age`, `email`), no los nombres de columna SQL.",
+				"**`.returning()`**: después de insertar, devuelve la fila completa, incluido el `id` autogenerado.",
 			],
+		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "`age` es `notNull` en el esquema, así que es **obligatorio**: si lo omitís, TypeScript te lo marca y, en runtime, el `INSERT` falla. Todo campo que declaraste con `.notNull()` y sin `.default()` tiene que venir en `.values()`.",
+		},
+		{
+			type: "callout",
+			alertType: "tip",
+			text: "`.returning()` funciona porque SQLite lo soporta desde la versión 3.35, y `expo-sqlite` trae una versión moderna. Sin él, tendrías que hacer un `select` aparte para conocer el `id` que se generó.",
 		},
 		{ type: "divider" },
 
-		{ type: "subtitle", text: "3. Leyendo Datos (SELECT)" },
+		{ type: "subtitle", text: "2. Insertar varias filas de una vez" },
 		{
 			type: "paragraph",
-			text: "Para leer datos, usamos el método `db.select()`. Por defecto, si no especificamos columnas, seleccionará todas (`SELECT *`).",
+			text: "`.values()` también acepta un array. Es la forma de insertar un lote en una sola sentencia:",
 		},
 		{
 			type: "code",
 			language: "typescript",
-			code: `
-import { db } from './db';
-import { users } from './db/schema';
-import { eq } from 'drizzle-orm';
+			code: `await db.insert(usersTable).values([
+  { name: 'Lucía', age: 28, email: 'lucia@example.com' },
+  { name: 'Mateo', age: 34, email: 'mateo@example.com' },
+]);`,
+		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "Es una sola sentencia: si una fila viola una restricción, falla **todo** el lote. Por ejemplo, `email` tiene un índice `unique`; si repetís uno, el `INSERT` completo se rechaza con `UNIQUE constraint failed`.",
+		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "3. Leer datos (SELECT)" },
+		{
+			type: "paragraph",
+			text: "Para leer usás `db.select()`. Sin columnas explícitas, trae todas (`SELECT *`).",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `import { eq } from 'drizzle-orm';
+import { db } from '../../db';
+import { usersTable } from '../../db/schema';
 
 async function getUsers() {
-  try {
-    // 1. Obtener todos los usuarios
-    const allUsers = await db.select().from(users);
-    console.log('Todos los usuarios:', allUsers);
+  // 1. Todos los usuarios
+  const allUsers = await db.select().from(usersTable);
 
-    // 2. Obtener un usuario por ID
-    const userId = 1;
-    const userById = await db.select().from(users).where(eq(users.id, userId));
-    if (userById.length > 0) {
-      console.log('Usuario con ID 1:', userById[0]);
-    }
-  } catch (error) {
-    console.error('Error leyendo usuarios:', error);
-  }
-}
-`,
+  // 2. Uno por id
+  const userById = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, 1));
+
+  // 3. Uno por email
+  const byEmail = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, 'jane.doe@example.com'));
+}`,
 		},
 		{
 			type: "list",
 			items: [
-				"**`db.select().from(users)`**: Construye una consulta `SELECT * FROM users`.",
-				"**`.where()`**: Permite añadir condiciones para filtrar los resultados. Es el equivalente a la cláusula `WHERE` de SQL.",
-				'**`eq(users.id, userId)`**: `eq` es un "comparador" de Drizzle que significa "equals" (igual a). Estamos diciendo: "donde la columna `users.id` sea igual al valor de la variable `userId`". Drizzle proporciona muchos otros comparadores (`gt`, `lt`, `like`, etc.).',
+				"**`db.select().from(usersTable)`**: arma `SELECT * FROM users_table`.",
+				"**`.where(...)`**: agrega la condición, el equivalente al `WHERE` de SQL.",
+				"**`eq(usersTable.id, 1)`**: comparador de Drizzle que significa \"igual a\". Hay más: `gt`, `lt`, `like`, `inArray`, etc.",
 			],
 		},
 		{
 			type: "callout",
 			alertType: "info",
-			text: "Drizzle ORM es totalmente tipado. Cuando ejecutes `await db.select().from(users)`, TypeScript sabrá que `allUsers` es un array de objetos con la forma `{ id: number, fullName: string, email: string }`. ¡Esto evita muchos errores!",
+			text: "El resultado está tipado: `allUsers` es un array de `{ id: number, name: string, age: number, email: string }`, el mismo tipo que saca `typeof usersTable.$inferSelect`. Si cambiás el esquema, el tipo se actualiza solo.",
+		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "4. Ordenar y limitar" },
+		{
+			type: "paragraph",
+			text: "Casi nunca querés \"todo\": querés lo último, o lo primero de una lista. Para eso están `orderBy` y `limit`.",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `import { desc } from 'drizzle-orm';
+
+const latest = await db
+  .select()
+  .from(usersTable)
+  .orderBy(desc(usersTable.id))
+  .limit(10);`,
+		},
+		{
+			type: "list",
+			items: [
+				"**`.orderBy(...)`**: ordena por una columna. `asc(...)` es ascendente (el default) y `desc(...)` descendente.",
+				"**`.limit(n)`**: corta el resultado a `n` filas. Sirve para no traer toda la tabla a memoria.",
+			],
+		},
+		{ type: "divider" },
+
+		{
+			type: "paragraph",
+			text: "Con esto ya podés crear y leer. En la próxima conferencia completamos el CRUD: actualizar y borrar filas.",
 		},
 		{ type: "divider" },
 
@@ -163,12 +197,17 @@ async function getUsers() {
 					question:
 						"Para filtrar resultados en una consulta `select`, ¿qué método y comparador usarías para encontrar un usuario donde `email` sea 'test@test.com'?",
 					options: [
-						".filter(users.email = 'test@test.com')",
-						".where(eq(users.email, 'test@test.com'))",
-						".find(users.email === 'test@test.com')",
-						".where(users.email, 'test@test.com')",
+						".filter(usersTable.email = 'test@test.com')",
+						".where(eq(usersTable.email, 'test@test.com'))",
+						".find(usersTable.email === 'test@test.com')",
+						".where(usersTable.email, 'test@test.com')",
 					],
 					correctAnswer: 1,
+				},
+				{
+					question: "¿Qué método ordena los resultados de una consulta?",
+					options: [".orderBy()", ".sort()", ".order()", ".arrange()"],
+					correctAnswer: 0,
 				},
 			],
 		},
