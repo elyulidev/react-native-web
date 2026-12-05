@@ -28,9 +28,9 @@ export const conference21: CurriculumTopic = {
 		},
 		{
 			type: "paragraph",
-			text: "Toda vez que você fizer uma alteração no seu arquivo `db/schema.ts` (adicionar uma tabela, modificar uma coluna, etc.), você deve gerar uma nova migração. Para isso, usamos o script npm que criamos anteriormente.",
+			text: "Sempre que alterares o teu `db/schema.ts` (acrescentar uma tabela, modificar uma coluna, etc.), tens de gerar uma nova migração. Para isso usamos o script que criámos na conferência anterior.",
 		},
-		{ type: "code", language: "bash", code: "npm run generate" },
+		{ type: "code", language: "bash", code: "bun run generate" },
 		{ type: "paragraph", text: "Este comando fará duas coisas:" },
 		{
 			type: "list",
@@ -52,7 +52,7 @@ export const conference21: CurriculumTopic = {
 		},
 		{
 			type: "paragraph",
-			text: "Diferente do desenvolvimento web, onde você poderia aplicar migrações pela linha de comando, em uma aplicação móvel, o banco de dados de cada usuário está em seu próprio dispositivo. Portanto, devemos aplicar as migrações quando a aplicação é iniciada.",
+			text: "Ao contrário do desenvolvimento web, onde podias aplicar migrações pela linha de comandos, numa aplicação móvel a base de dados de cada utilizador está no seu próprio dispositivo. Por isso, temos de aplicar as migrações quando a aplicação arranca.",
 		},
 		{
 			type: "paragraph",
@@ -60,7 +60,7 @@ export const conference21: CurriculumTopic = {
 		},
 		{
 			type: "paragraph",
-			text: "Primeiro, precisamos configurar o `babel` e o `metro` para que possam importar arquivos `.sql`.",
+			text: "Primeiro precisamos de configurar o `babel` e o `metro` para que consigam importar ficheiros `.sql`.",
 		},
 		{
 			type: "code",
@@ -84,51 +84,50 @@ module.exports = function(api) {
 		},
 		{
 			type: "paragraph",
-			text: "Em seguida, no componente raiz da nossa aplicação (como `App.tsx` ou o layout raiz), usamos o hook:",
+			text: "Depois, no layout raiz —`src/app/_layout.tsx`, o ficheiro que o Expo Router renderiza ao arrancar a app— envolvemos a navegação com o hook. Já o deixámos assim na conferência 18; aqui revemo-lo porque é o ponto exato onde as migrações são aplicadas:",
 		},
 		{
 			type: "code",
 			language: "tsx",
 			code: `
-import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import migrations from './drizzle/migrations'; // Importa o objeto de migrações
-import { db } from './db'; // Sua instância de banco de dados Drizzle
+// src/app/_layout.tsx
+import { Stack } from 'expo-router';
 import { Text, View } from 'react-native';
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
+import { db } from '../../db';
+import migrations from '../../drizzle/migrations';
 
-export default function App() {
+export default function RootLayout() {
   const { success, error } = useMigrations(db, migrations);
 
   if (error) {
     return (
-      <View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Text>Erro de migração: {error.message}</Text>
       </View>
     );
   }
+
   if (!success) {
     return (
-      <View>
-        <Text>Aplicando migrações...</Text>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Text>A aplicar migrações...</Text>
       </View>
     );
   }
 
-  return (
-    // O resto da sua aplicação, que agora tem a certeza
-    // de que o banco de dados está atualizado.
-    <View>
-      <Text>Migrações aplicadas com sucesso!</Text>
-    </View>
-  );
+  // Só aqui a app pode montar ecrãs:
+  // a base de dados já está atualizada.
+  return <Stack />;
 }
 `,
 		},
 		{
 			type: "list",
 			items: [
-				"**`useMigrations(db, migrations)`**: Este hook revisa o banco de dados do usuário, verifica quais migrações já foram aplicadas e executa apenas as que faltam.",
+				"**`useMigrations(db, migrations)`**: Este hook revê a base de dados do utilizador, verifica que migrações já foram aplicadas e executa apenas as que faltam.",
 				"**`success`**: Torna-se `true` assim que todas as migrações pendentes foram aplicadas corretamente.",
-				"**`error`**: Conterá um objeto de erro se algo der errado durante o processo.",
+				"**`error`**: Conterá um objeto de erro se algo correr mal durante o processo.",
 			],
 		},
 		{ type: "divider" },

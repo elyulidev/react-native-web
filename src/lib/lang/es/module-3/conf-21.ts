@@ -28,9 +28,9 @@ export const conference21: CurriculumTopic = {
 		},
 		{
 			type: "paragraph",
-			text: "Cada vez que realices un cambio en tu archivo `db/schema.ts` (añadir una tabla, modificar una columna, etc.), debes generar una nueva migración. Para ello, usamos el script npm que creamos anteriormente.",
+			text: "Cada vez que realices un cambio en tu archivo `db/schema.ts` (añadir una tabla, modificar una columna, etc.), debes generar una nueva migración. Para ello, usamos el script que creamos en la conferencia anterior.",
 		},
-		{ type: "code", language: "bash", code: "npm run generate" },
+		{ type: "code", language: "bash", code: "bun run generate" },
 		{ type: "paragraph", text: "Este comando hará dos cosas:" },
 		{
 			type: "list",
@@ -84,42 +84,41 @@ module.exports = function(api) {
 		},
 		{
 			type: "paragraph",
-			text: "Luego, en el componente raíz de nuestra aplicación (como `App.tsx` o el layout raíz), usamos el hook:",
+			text: "Luego, en el layout raíz —`src/app/_layout.tsx`, el archivo que Expo Router renderiza al arrancar la app— envolvemos la navegación con el hook. Ya lo dejamos así en la conferencia 18; acá lo repasamos porque es el punto exacto donde las migraciones se aplican:",
 		},
 		{
 			type: "code",
 			language: "tsx",
 			code: `
-import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import migrations from './drizzle/migrations'; // Importa el objeto de migraciones
-import { db } from './db'; // Tu instancia de base de datos Drizzle
+// src/app/_layout.tsx
+import { Stack } from 'expo-router';
 import { Text, View } from 'react-native';
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
+import { db } from '../../db';
+import migrations from '../../drizzle/migrations';
 
-export default function App() {
+export default function RootLayout() {
   const { success, error } = useMigrations(db, migrations);
 
   if (error) {
     return (
-      <View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Text>Error de migración: {error.message}</Text>
       </View>
     );
   }
+
   if (!success) {
     return (
-      <View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Text>Aplicando migraciones...</Text>
       </View>
     );
   }
 
-  return (
-    // El resto de tu aplicación, que ahora tiene la certeza
-    // de que la base de datos está actualizada.
-    <View>
-      <Text>¡Migraciones aplicadas con éxito!</Text>
-    </View>
-  );
+  // Recién acá la app puede montar pantallas:
+  // la base ya está actualizada.
+  return <Stack />;
 }
 `,
 		},

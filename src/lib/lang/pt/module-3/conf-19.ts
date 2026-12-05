@@ -105,7 +105,7 @@ export const products = sqliteTable('products', {
 						"drizzle.config.ts",
 						"db/schema.ts",
 						"package.json",
-						"App.tsx",
+						"src/app/_layout.tsx",
 					],
 					correctAnswer: 1,
 				},
