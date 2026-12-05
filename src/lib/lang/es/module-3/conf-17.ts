@@ -2,7 +2,7 @@ import type { CurriculumTopic } from "../../../../types/types";
 
 export const conference17: CurriculumTopic = {
 	id: "conf-17",
-	title: "Conf. 17: Introducción a BD Locales",
+	title: "Conf. 17: Introducción a Bases de Datos Locales",
 	content: [
 		{ type: "heading", text: "Introducción a Bases de Datos Locales" },
 		{
@@ -17,7 +17,7 @@ export const conference17: CurriculumTopic = {
 		},
 		{
 			type: "paragraph",
-			text: "La persistencia de datos local es un pilar en el desarrollo de aplicaciones móviles robustas. Sus ventajas clave impactan directamente en la experiencia del usuario y el rendimiento de la aplicación.",
+			text: "La persistencia de datos local es un pilar en el desarrollo de aplicaciones móviles robustas. Sus ventajas clave impactan directamente en la experiencia del usuario y el rendimiento de la aplicación. Eso sí: no sale gratis. Una base de datos relacional obliga a definir un esquema y a mantenerlo con migraciones, así que el costo inicial es mayor que guardar un objeto JSON suelto.",
 		},
 		{
 			type: "featureCard",
@@ -35,7 +35,7 @@ export const conference17: CurriculumTopic = {
 				{
 					icon: "SparklesIcon",
 					title: "Experiencia Fluida",
-					text: "Almacenar datos como la sesión del usuario o preferencias localmente evita recargas innecesarias y mantiene un estado consistente entre sesiones.",
+					text: "Almacenar datos como el perfil del usuario o sus preferencias localmente evita recargas innecesarias y mantiene un estado consistente entre sesiones.",
 				},
 				{
 					icon: "RectangleStackIcon",
@@ -49,7 +49,7 @@ export const conference17: CurriculumTopic = {
 		{ type: "subtitle", text: "2. Explorando Opciones Populares" },
 		{
 			type: "paragraph",
-			text: "Existen diversas opciones para la persistencia de datos en React Native. Las dos más comunes son AsyncStorage y SQLite, cada una con un propósito diferente.",
+			text: "Existen diversas opciones para la persistencia de datos en React Native. Las dos más conocidas son AsyncStorage y SQLite, cada una con un propósito diferente.",
 		},
 		{
 			type: "twoColumn",
@@ -58,7 +58,7 @@ export const conference17: CurriculumTopic = {
 					title: "AsyncStorage (Clave-Valor Simple)",
 					content: [
 						"Un sistema de almacenamiento simple, asíncrono y no relacional.",
-						"**Ideal para:** Pequeñas cantidades de datos como preferencias de usuario (ej. tema claro/oscuro), tokens de autenticación o datos de sesión.",
+						"**Ideal para:** preferencias y estado de UI (tema claro/oscuro, último tab abierto). **Ojo:** los tokens de sesión no van acá — AsyncStorage no encripta; para secretos usá `expo-secure-store`.",
 						"**Analogía:** Similar al `localStorage` del navegador web.",
 					],
 				},
@@ -73,9 +73,29 @@ export const conference17: CurriculumTopic = {
 			],
 		},
 		{
+			type: "paragraph",
+			text: "Hay una tercera opción que conviene conocer: `expo-sqlite/kv-store` es un almacenamiento clave-valor **respaldado por SQLite** y compatible con la API de AsyncStorage. Si tu app ya usa `expo-sqlite`, no necesitás una dependencia extra.",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `import Storage from 'expo-sqlite/kv-store';
+
+await Storage.setItem('theme', 'dark');
+const theme = await Storage.getItem('theme'); // 'dark' | null
+
+// También existe una versión síncrona
+const themeSync = Storage.getItemSync('theme');`,
+		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "Cambiar el import de `@react-native-async-storage/async-storage` a `expo-sqlite/kv-store` **no migra los datos existentes**: es otro backend. Si ya tenés datos guardados, copialos y verificá la copia antes de borrar la dependencia anterior.",
+		},
+		{
 			type: "callout",
 			alertType: "info",
-			text: "Otras opciones como MMKV (rápido clave-valor) y WatermelonDB (reactivo, para grandes datasets) también existen, pero para este bootcamp nos centraremos en la potencia de SQLite.",
+			text: "Otras opciones como MMKV (clave-valor ultrarrápido) y WatermelonDB (reactivo, para grandes volúmenes de datos) también existen, pero **MMKV requiere un build nativo: no funciona en Expo Go**. Por eso en este bootcamp nos centramos en SQLite, que viene incluido en Expo Go.",
 		},
 		{ type: "divider" },
 
@@ -83,6 +103,20 @@ export const conference17: CurriculumTopic = {
 		{
 			type: "paragraph",
 			text: "Un ORM (Object-Relational Mapper) como Drizzle actúa como un traductor entre nuestro código (JavaScript/TypeScript) y la base de datos relacional (SQL). Nos permite interactuar con las tablas y datos usando objetos y métodos, en lugar de escribir consultas SQL crudas.",
+		},
+		{
+			type: "code",
+			language: "text",
+			code: `Tu código (TypeScript)
+        │
+        ▼
+   Drizzle ORM      ← traduce objetos a SQL y valida tipos
+        │
+        ▼
+   expo-sqlite      ← puente nativo hacia el motor
+        │
+        ▼
+   archivo .db      ← vive en el disco del dispositivo`,
 		},
 		{
 			type: "featureCard",
@@ -116,60 +150,28 @@ export const conference17: CurriculumTopic = {
 			type: "paragraph",
 			text: "Para que Drizzle ORM pueda comunicarse con la base de datos SQLite en el dispositivo, primero debemos instalar la librería que proporciona esa conexión:",
 		},
-		{ type: "code", language: "bash", code: "npx expo install expo-sqlite" },
+		{ type: "code", language: "bash", code: "bun expo install expo-sqlite" },
 		{
 			type: "callout",
 			alertType: "tip",
-			text: "Este paquete es el puente fundamental que permite a nuestra aplicación React Native acceder y manipular una base de datos SQLite local. En la próxima conferencia, instalaremos Drizzle sobre esta base.",
+			text: "Este paquete es el puente fundamental que permite a nuestra aplicación React Native acceder y manipular una base de datos SQLite local. **Viene incluido en Expo Go**, así que funciona sin prebuild ni development build. También corre en web, aunque requiere configuración extra de Metro (archivos wasm y headers COOP/COEP). En la próxima conferencia, instalaremos Drizzle sobre esta base.",
+		},
+		{
+			type: "callout",
+			alertType: "info",
+			text: "Por defecto el archivo de SQLite guarda los datos **sin encriptar**. Si necesitás datos sensibles en la base relacional, `expo-sqlite` soporta SQLCipher mediante su config plugin (`useSQLCipher`); eso sí requiere build propio, no Expo Go.",
 		},
 		{ type: "divider" },
-		{ type: "heading", text: "¡Pon a prueba tus conocimientos!" },
+		{ type: "subtitle", text: "5. Tarea Práctica: Elige el Almacenamiento Correcto" },
 		{
-			type: "quiz",
-			questions: [
-				{
-					question:
-						"¿Cuál de estas opciones NO es una ventaja principal de la persistencia de datos local?",
-					options: [
-						"Soporte Offline",
-						"Mejora en el rendimiento",
-						"Aumento de la seguridad del servidor",
-						"Mantenimiento de estado entre sesiones",
-					],
-					correctAnswer: 2,
-				},
-				{
-					question:
-						"¿Para qué caso de uso es más adecuado `AsyncStorage` que SQLite?",
-					options: [
-						"Almacenar una lista de 10,000 productos con categorías.",
-						"Guardar la preferencia del usuario para el tema (claro/oscuro).",
-						"Gestionar mensajes de un chat con sus usuarios.",
-						"Almacenar datos de transacciones financieras.",
-					],
-					correctAnswer: 1,
-				},
-				{
-					question: "Un ORM como Drizzle principalmente ayuda a:",
-					options: [
-						"Mejorar la velocidad de la base de datos.",
-						"Traducir código JavaScript/TypeScript a consultas SQL y añadir seguridad de tipos.",
-						"Encriptar la base de datos local.",
-						"Conectarse a bases de datos en la nube.",
-					],
-					correctAnswer: 1,
-				},
-				{
-					question:
-						"¿Qué comando se utiliza para instalar la librería base que permite a una app de Expo usar SQLite?",
-					options: [
-						"npm install sqlite3",
-						"npx expo install drizzle-orm",
-						"npm install react-native-sqlite-storage",
-						"npx expo install expo-sqlite",
-					],
-					correctAnswer: 3,
-				},
+			type: "assignment",
+			assignmentId: "conf-17-storage-decision",
+			description: [
+				"En esta práctica vas a armar una capa mínima de persistencia usando cada herramienta para lo que realmente sirve. No se pide interfaz gráfica: solo el módulo y sus tipos.",
+				"1. Crea el archivo services/preferences.ts y exporta dos funciones tipadas sobre expo-sqlite/kv-store: saveTheme(theme: 'light' | 'dark'): Promise<void> y getTheme(): Promise<'light' | 'dark' | null>. Ese es el almacén de preferencias de la app.",
+				"2. Instala el paquete con bun expo install expo-secure-store y añade en el mismo archivo saveSession(token: string): Promise<void> y getSession(): Promise<string | null>, que guardan y leen el token cifrado. El token nunca pasa por AsyncStorage ni por el almacén de preferencias.",
+				"3. Deja un comentario de tres líneas en el archivo justificando la decisión: por qué el tema vive en kv-store y por qué el token necesita SecureStore.",
+				"Criterio de aceptación: al reiniciar la app el tema elegido se conserva, getTheme() devuelve null cuando no hay nada guardado, y el token no aparece en texto plano en el almacenamiento del dispositivo.",
 			],
 		},
 	],
