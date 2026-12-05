@@ -2,145 +2,163 @@ import type { CurriculumTopic } from "../../../../types/types";
 
 export const conference23: CurriculumTopic = {
 	id: "conf-23",
-	title: "Conf. 23: CRUD (Atualizar e Excluir)",
+	title: "Conf. 23: CRUD (Atualizar e Eliminar)",
 	content: [
-		{ type: "heading", text: "Operações CRUD: Atualizar e Excluir Dados" },
+		{ type: "heading", text: "Operações CRUD: Atualizar e Eliminar Dados" },
 		{
 			type: "paragraph",
-			text: "Objetivo: Completar o ciclo CRUD aprendendo a modificar registos existentes com a operação de atualização e a eliminá-los permanentemente da base de dados.",
-		},
-		{ type: "divider" },
-
-		{ type: "subtitle", text: "1. Atualizando Dados (UPDATE)" },
-		{
-			type: "paragraph",
-			text: "Para modificar uma ou mais linhas que já existem numa tabela, usamos o método `db.update()`.",
-		},
-		{
-			type: "code",
-			language: "typescript",
-			code: `
-import { db } from './db';
-import { tasks } from './db/schema';
-import { eq } from 'drizzle-orm';
-
-async function toggleTaskCompletion(taskId: number) {
-  try {
-    // Primeiro, obtemos a tarefa para saber o seu estado atual
-    const taskArray = await db.select().from(tasks).where(eq(tasks.id, taskId));
-    if (taskArray.length === 0) {
-      console.log('Tarefa não encontrada');
-      return;
-    }
-    const currentTask = taskArray[0];
-
-    // Atualizamos a tarefa, invertendo o valor de 'completed'
-    const updatedTask = await db.update(tasks)
-      .set({ completed: !currentTask.completed })
-      .where(eq(tasks.id, taskId))
-      .returning();
-
-    console.log('Tarefa atualizada:', updatedTask[0]);
-  } catch (error) {
-    console.error('Erro ao atualizar a tarefa:', error);
-  }
-}
-`,
-		},
-		{
-			type: "list",
-			items: [
-				"**`db.update(tasks)`**: Especifica que a operação de atualização será realizada na tabela `tasks`.",
-				"**`.set({ ... })`**: Recebe um objeto com as colunas e os novos valores que devem ser aplicados às linhas que correspondem à condição `where`.",
-				"**`.where(eq(tasks.id, taskId))`**: É a condição que determina **quais linhas** serão atualizadas. Sem um `.where()`, você atualizaria todas as linhas da tabela!",
-				"**`.returning()`**: Tal como no `insert`, retorna a linha atualizada.",
-			],
-		},
-		{ type: "divider" },
-
-		{ type: "subtitle", text: "2. Excluindo Dados (DELETE)" },
-		{
-			type: "paragraph",
-			text: "Para eliminar linhas de uma tabela, usamos o método `db.delete()`. Esta operação é permanente e deve ser usada com cuidado.",
-		},
-		{
-			type: "code",
-			language: "typescript",
-			code: `
-import { db } from './db';
-import { tasks } from './db/schema';
-import { eq } from 'drizzle-orm';
-
-async function deleteTask(taskId: number) {
-  try {
-    const deletedTask = await db.delete(tasks)
-      .where(eq(tasks.id, taskId))
-      .returning();
-
-    if (deletedTask.length > 0) {
-      console.log('Tarefa eliminada:', deletedTask[0]);
-    } else {
-      console.log('Não foi encontrada a tarefa para eliminar.');
-    }
-  } catch (error) {
-    console.error('Erro ao eliminar a tarefa:', error);
-  }
-}
-`,
-		},
-		{
-			type: "list",
-			items: [
-				"**`db.delete(tasks)`**: Indica que vamos eliminar linhas da tabela `tasks`.",
-				"**`.where(eq(tasks.id, taskId))`**: É a condição crucial que especifica quais linhas devem ser eliminadas.",
-				"**Atenção!**: Se omitir a cláusula `.where()` numa operação de exclusão, o Drizzle eliminará **TODAS AS LINHAS** da tabela. Certifique-se sempre de ter uma condição `where`, a menos que realmente queira esvaziar a tabela!",
-			],
-		},
-		{ type: "divider" },
-
-		{ type: "subtitle", text: "3. Breve Introdução às Transações" },
-		{
-			type: "paragraph",
-			text: "O que acontece se precisar de realizar várias operações na base de dados e quiser que todas sejam bem-sucedidas ou que nenhuma o seja? Por exemplo, transferir dinheiro implica subtrair de uma conta e adicionar a outra. Se uma das duas operações falhar, a base de dados ficaria num estado inconsistente.",
-		},
-		{
-			type: "paragraph",
-			text: "Uma **transação** agrupa múltiplas operações como uma única unidade atômica. O Drizzle lida com isto com `db.transaction(async (tx) => { ... })`.",
-		},
-		{
-			type: "code",
-			language: "typescript",
-			code: `
-await db.transaction(async (tx) => {
-  // Todas as operações dentro deste bloco usam 'tx' em vez de 'db'
-  await tx.update(accounts).set({ balance: 100 }).where(eq(accounts.id, 1));
-  await tx.update(accounts).set({ balance: 200 }).where(eq(accounts.id, 2));
-
-  // Se alguma destas operações falhar, o Drizzle desfaz automaticamente
-  // todas as operações anteriores dentro da transação.
-});
-`,
+			text: "Objetivo: completar o ciclo CRUD. Já sabes inserir e ler; agora vais modificar linhas existentes com `db.update()` e eliminá-las com `db.delete()`. Fecho com transações, para que várias operações se guardem todas ou nenhuma.",
 		},
 		{
 			type: "callout",
 			alertType: "info",
-			text: "As transações são um conceito mais avançado, mas é bom saber que existem para garantir a consistência dos dados em operações complexas.",
+			text: "Continuamos com as tabelas da conferência 20: `usersTable` (`users_table`) e `tasks`, com a coluna `userId` que as relaciona. Os exemplos vão de `src/app/`, por isso o import sobe dois níveis: `../../db` e `../../db/schema`.",
 		},
 		{ type: "divider" },
 
-		{ type: "heading", text: "Teste os seus conhecimentos!" },
+		{ type: "subtitle", text: "1. Atualizar dados (UPDATE)" },
+		{
+			type: "paragraph",
+			text: "Para modificar linhas que já existem usas `db.update()`. O padrão é: a tabela, `.set()` com os valores novos e `.where()` com a condição que escolhe que linhas mudam.",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `// src/app/index.tsx
+import { eq } from 'drizzle-orm';
+import { db } from '../../db';
+import { tasks } from '../../db/schema';
+
+async function toggleTaskCompletion(taskId: number) {
+  try {
+    const found = await db.select().from(tasks).where(eq(tasks.id, taskId));
+    if (found.length === 0) {
+      console.log('Tarefa não encontrada');
+      return;
+    }
+
+    const updated = await db
+      .update(tasks)
+      .set({ completed: !found[0].completed })
+      .where(eq(tasks.id, taskId))
+      .returning();
+
+    console.log('Tarefa atualizada:', updated[0]);
+  } catch (error) {
+    console.error('Erro ao atualizar a tarefa:', error);
+  }
+}`,
+		},
+		{
+			type: "list",
+			items: [
+				"**`db.update(tasks)`**: a tabela que vais modificar.",
+				"**`.set({ ... })`**: as colunas e os seus valores novos.",
+				"**`.where(eq(tasks.id, taskId))`**: **que linhas** se atualizam. Sem `.where()`, atualizas todas.",
+				"**`.returning()`**: devolve a linha já atualizada, tal como no `insert`.",
+			],
+		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "Sem `.where()` não há erro: o Drizzle atualiza **todas as linhas** da tabela. O `where` não é opcional na prática; é a diferença entre mudar uma tarefa e reescrever a tabela inteira.",
+		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "2. Eliminar dados (DELETE)" },
+		{
+			type: "paragraph",
+			text: "Para eliminar linhas usas `db.delete()`. Tal como no `update`, a condição vai no `.where()`.",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `// src/app/index.tsx
+import { eq } from 'drizzle-orm';
+import { db } from '../../db';
+import { tasks } from '../../db/schema';
+
+async function deleteTask(taskId: number) {
+  try {
+    const deleted = await db
+      .delete(tasks)
+      .where(eq(tasks.id, taskId))
+      .returning();
+
+    if (deleted.length > 0) {
+      console.log('Tarefa eliminada:', deleted[0]);
+    } else {
+      console.log('Não se encontrou a tarefa.');
+    }
+  } catch (error) {
+    console.error('Erro ao eliminar a tarefa:', error);
+  }
+}`,
+		},
+		{
+			type: "list",
+			items: [
+				"**`db.delete(tasks)`**: a tabela de onde apagas.",
+				"**`.where(eq(tasks.id, taskId))`**: a condição que decide que linhas se eliminam.",
+				"**`.returning()`**: devolve-te a linha eliminada. Se o array vier vazio, não havia nada para apagar.",
+			],
+		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "`delete` sem `.where()` esvazia a tabela inteira. Não há confirmação nem volta atrás fora de uma transação: o que apagaste, foi-se.",
+		},
+		{ type: "divider" },
+
+		{ type: "subtitle", text: "3. Transações: tudo ou nada" },
+		{
+			type: "paragraph",
+			text: "Há operações que não fazem sentido a meio. Por exemplo, eliminar um utilizador e as suas tarefas: se apagas as tarefas e depois falha a eliminação do utilizador, ficas com um estado estranho. Uma **transação** agrupa várias operações para que se guardem **todas ou nenhuma**.",
+		},
+		{
+			type: "code",
+			language: "typescript",
+			code: `import { eq } from 'drizzle-orm';
+import { db } from '../../db';
+import { tasks, usersTable } from '../../db/schema';
+
+function deleteUserAndTasks(userId: number) {
+  db.transaction((tx) => {
+    tx.delete(tasks).where(eq(tasks.userId, userId)).run();
+    tx.delete(usersTable).where(eq(usersTable.id, userId)).run();
+  });
+}`,
+		},
+		{
+			type: "callout",
+			alertType: "warning",
+			text: "Com o `expo-sqlite` a ligação é **síncrona**. Por isso o callback de `db.transaction` NÃO é `async` e cada operação é executada com `.run()`. Se o escreveres `async` e usares `await` dentro, o driver faz `COMMIT` antes de as consultas terminarem e perdes a atomicidade. É um erro silencioso: não falha, simplesmente não protege nada.",
+		},
+		{
+			type: "paragraph",
+			text: "Se uma operação do callback lançar um erro, o Drizzle executa `ROLLBACK` e a base fica como estava antes do `db.transaction`. As transações são um tema avançado; basta saberes que existem e para que servem.",
+		},
+		{ type: "divider" },
+
+		{
+			type: "paragraph",
+			text: "Com isto completaste o CRUD: criar, ler, atualizar e eliminar. Na próxima conferência vais popular a base com dados de teste (seeding).",
+		},
+		{ type: "divider" },
+
+		{ type: "heading", text: "Testa os teus conhecimentos!" },
 		{
 			type: "quiz",
 			questions: [
 				{
 					question:
-						"Qual método é utilizado para modificar um registo existente no Drizzle?",
+						"Que método se utiliza para modificar um registo existente no Drizzle?",
 					options: ["db.modify()", "db.change()", "db.update()", "db.set()"],
 					correctAnswer: 2,
 				},
 				{
 					question:
-						"Numa operação `db.update(tasks).set({ ... })`, o que acontece se omitir a cláusula `.where()`?",
+						"Numa operação `db.update(tasks).set({ ... })`, o que acontece se omitires a cláusula `.where()`?",
 					options: [
 						"O Drizzle lança um erro.",
 						"Nenhuma linha é atualizada.",
@@ -156,14 +174,25 @@ await db.transaction(async (tx) => {
 				},
 				{
 					question:
-						"Para que é utilizada uma transação no contexto de uma base de dados?",
+						"Para que serve uma transação no contexto de uma base de dados?",
 					options: [
-						"Para agrupar múltiplas operações como uma única unidade atômica, garantindo que todas sejam bem-sucedidas ou nenhuma o seja.",
+						"Para agrupar várias operações como uma única unidade atómica, garantindo que todas têm sucesso ou nenhuma tem.",
 						"Para acelerar as consultas de leitura.",
 						"Para fazer uma cópia de segurança da base de dados.",
 						"Para encriptar os dados antes de os guardar.",
 					],
 					correctAnswer: 0,
+				},
+				{
+					question:
+						"Com o driver do `expo-sqlite`, como se escreve o callback de `db.transaction`?",
+					options: [
+						"`async` com `await` em cada consulta.",
+						"Síncrono, executando cada consulta com `.run()`.",
+						"Com `Promise.all()` dentro do callback.",
+						"Não se pode usar `db.transaction` com o `expo-sqlite`.",
+					],
+					correctAnswer: 1,
 				},
 			],
 		},
