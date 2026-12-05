@@ -87,6 +87,11 @@ export const expoDb = SQLite.openDatabaseSync('app.db');
 // O cliente do Drizzle, que é o que usas para consultar.
 export const db = drizzle(expoDb);`,
 		},
+		{
+			type: "callout",
+			alertType: "info",
+			text: "Este ficheiro vai crescer. Na conferência 20 passamos-lhe o esquema ao `drizzle()` para ativar as consultas relacionais, e ligamos as chaves estrangeiras. Por agora, isto chega.",
+		},
 
 		{ type: "subtitle", text: "Passo 4: Criar uma tabela" },
 		{
