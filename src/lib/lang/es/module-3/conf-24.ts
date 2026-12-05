@@ -2,85 +2,83 @@ import type { CurriculumTopic } from "../../../../types/types";
 
 export const conference24: CurriculumTopic = {
 	id: "conf-24",
-	title: "Conf. 24: Seeding de BD",
+	title: "Conf. 24: Seeding de la Base de Datos",
 	content: [
 		{ type: "heading", text: "Seeding de la Base de Datos Local" },
 		{
 			type: "paragraph",
-			text: 'Objetivo: Entender qué es el "seeding" de la base de datos, por qué es una práctica esencial durante el desarrollo y cómo implementar un script para poblar nuestra base de datos local con datos de prueba realistas.',
+			text: 'Objetivo: entender qué es el "seeding" de la base de datos, por qué es una práctica clave durante el desarrollo y cómo implementar un script que la pueble con datos de prueba realistas.',
 		},
 		{ type: "divider" },
 
-		{
-			type: "subtitle",
-			text: "1. ¿Qué es el Seeding y por qué es Importante?",
-		},
+		{ type: "subtitle", text: "1. ¿Qué es el seeding y por qué importa?" },
 		{
 			type: "paragraph",
-			text: 'El **seeding** (o "sembrado") de una base de datos es el proceso de poblarla con un conjunto inicial de datos. En lugar de añadir manualmente usuarios, tareas o productos cada vez que borramos la base de datos o empezamos desde cero, un script de seeding lo hace por nosotros de forma automática y consistente.',
+			text: "El **seeding** es el proceso de poblar la base de datos con un conjunto inicial de datos. En vez de agregar usuarios y tareas a mano cada vez que borrás la base o empezás de cero, un script lo hace por vos, de forma automática y consistente.",
 		},
 		{
 			type: "featureCard",
 			featureItems: [
 				{
 					icon: "BoltIcon",
-					title: "Acelera el Desarrollo",
-					text: "Permite empezar a trabajar en la UI y la lógica de negocio inmediatamente, sin tener que pasar tiempo creando datos de prueba manualmente a través de la interfaz.",
+					title: "Acelera el desarrollo",
+					text: "Podés trabajar en la UI y la lógica de negocio desde el minuto uno, sin perder tiempo creando datos de prueba a mano desde la interfaz.",
 				},
 				{
 					icon: "RectangleStackIcon",
-					title: "Datos Consistentes",
-					text: "Asegura que todos los desarrolladores del equipo trabajen con el mismo conjunto de datos inicial, evitando inconsistencias.",
+					title: "Datos consistentes",
+					text: "Todo el equipo arranca con el mismo conjunto de datos, así nadie depura un bug que solo aparece con sus filas inventadas.",
 				},
 				{
 					icon: "SparklesIcon",
-					title: "Pruebas Realistas",
-					text: "Facilita la prueba de la aplicación con una cantidad de datos similar a la de producción, ayudando a identificar problemas de rendimiento o de UI con listas largas.",
+					title: "Pruebas realistas",
+					text: "Probás la app con una cantidad de datos parecida a la de producción, y detectás problemas de rendimiento o de UI con listas largas.",
 				},
 				{
 					icon: "ArrowPathIcon",
-					title: "Estado Reiniciable",
-					text: "Permite restablecer la base de datos a un estado conocido y limpio en cualquier momento, lo cual es invaluable para la depuración.",
+					title: "Estado reiniciable",
+					text: "Volvés a un estado conocido y limpio en cualquier momento. Es lo que más te va a salvar cuando algo se rompa.",
 				},
 			],
 		},
 		{ type: "divider" },
 
-		{ type: "subtitle", text: "2. Creando un Script de Seeding" },
+		{ type: "subtitle", text: "2. Creando un script de seeding" },
 		{
 			type: "paragraph",
-			text: "Podemos crear una función o un script simple que se encargue de este proceso. Este script típicamente realiza dos acciones: primero, limpia las tablas para evitar duplicados y, segundo, inserta los nuevos datos.",
+			text: "El script hace dos cosas: primero limpia las tablas para no duplicar datos y después inserta los nuevos. Lo guardás en `db/seed.ts`, al lado de `schema.ts` e `index.ts`.",
 		},
 		{
 			type: "code",
 			language: "typescript",
-			code: `
-import { db } from './db';
-import { users, tasks } from './db/schema';
+			code: `// db/seed.ts
+import { db } from './index';
+import { tasks, usersTable } from './schema';
 
 export async function seedDatabase() {
   try {
     console.log('Limpiando la base de datos...');
-    // Limpia las tablas en el orden correcto para evitar problemas con claves foráneas
+    // Las tareas dependen de los usuarios: se borran primero.
     await db.delete(tasks);
-    await db.delete(users);
+    await db.delete(usersTable);
 
     console.log('Insertando datos de prueba...');
 
-    // Crear usuarios
-    const insertedUsers = await db.insert(users).values([
-      { fullName: 'Alice Johnson', email: 'alice@example.com' },
-      { fullName: 'Bob Williams', email: 'bob@example.com' },
-    ]).returning();
+    const insertedUsers = await db
+      .insert(usersTable)
+      .values([
+        { name: 'Alice Johnson', age: 28, email: 'alice@example.com' },
+        { name: 'Bob Williams', age: 35, email: 'bob@example.com' },
+      ])
+      .returning();
 
-    const alice = insertedUsers.find(u => u.email === 'alice@example.com');
-    const bob = insertedUsers.find(u => u.email === 'bob@example.com');
+    const alice = insertedUsers.find((u) => u.email === 'alice@example.com');
+    const bob = insertedUsers.find((u) => u.email === 'bob@example.com');
 
     if (!alice || !bob) {
       throw new Error('No se pudieron crear los usuarios de prueba');
     }
 
-    // Crear tareas para los usuarios
     await db.insert(tasks).values([
       { description: 'Comprar leche', userId: alice.id },
       { description: 'Pasear al perro', userId: alice.id, completed: true },
@@ -89,50 +87,44 @@ export async function seedDatabase() {
     ]);
 
     console.log('¡Seeding completado con éxito!');
-
   } catch (error) {
     console.error('Error durante el seeding:', error);
   }
-}
-`,
+}`,
 		},
 		{
 			type: "callout",
 			alertType: "warning",
-			text: "Al eliminar datos, es importante hacerlo en el orden inverso a las dependencias. Como las tareas (`tasks`) dependen de los usuarios (`users`), debemos eliminar las tareas primero y luego los usuarios.",
+			text: "El orden del borrado importa. `tasks.userId` apunta a `usersTable.id` y en la conferencia 20 activamos `PRAGMA foreign_keys = ON`, así que no podés borrar un usuario que todavía tiene tareas. Se borran las tareas primero y después los usuarios.",
+		},
+		{
+			type: "callout",
+			alertType: "tip",
+			text: "`age` es `notNull` y no tiene default: cada usuario del seeding tiene que traer su `age`. Si lo omitís, TypeScript te lo marca y el `INSERT` falla en runtime.",
 		},
 		{ type: "divider" },
 
-		{ type: "subtitle", text: "3. Ejecutando el Script de Seeding" },
+		{ type: "subtitle", text: "3. Ejecutando el script de seeding" },
 		{
 			type: "paragraph",
-			text: "¿Cuándo y cómo ejecutamos esta función `seedDatabase`? Hay varias estrategias, pero una común en el desarrollo móvil es ejecutarla condicionalmente al inicio de la aplicación, por ejemplo, solo en modo de desarrollo o cuando la base de datos está vacía.",
+			text: "¿Cuándo corre `seedDatabase`? Lo común en desarrollo es dispararlo a mano, por ejemplo con un botón en una pantalla de desarrollo, o una sola vez después de aplicar las migraciones.",
 		},
 		{
 			type: "paragraph",
-			text: "Podríamos añadir un botón en una pantalla de desarrollo oculta o ejecutarlo una vez después de aplicar las migraciones.",
+			text: "Desde una pantalla en `src/app/`, el import sube dos niveles hasta `db/`.",
 		},
 		{
 			type: "code",
 			language: "tsx",
-			code: `
-import { useEffect } from 'react';
+			code: `// src/app/dev.tsx
 import { Button } from 'react-native';
-import { seedDatabase } from './db/seed'; // Importa tu función
+import { seedDatabase } from '../../db/seed';
 
-// En algún componente de tu app (preferiblemente uno de desarrollo)
-const DevScreen = () => {
-
-  // Opcional: Ejecutar el seeding al montar el componente
-  // useEffect(() => {
-  //   seedDatabase();
-  // }, []);
-
+export default function DevScreen() {
   return (
-    <Button title="Poblar Base de Datos" onPress={seedDatabase} />
+    <Button title="Poblar base de datos" onPress={seedDatabase} />
   );
-};
-`,
+}`,
 		},
 		{ type: "divider" },
 
@@ -141,8 +133,7 @@ const DevScreen = () => {
 			type: "quiz",
 			questions: [
 				{
-					question:
-						"¿Cuál NO es un beneficio del seeding de una base de datos?",
+					question: "¿Cuál NO es un beneficio del seeding de una base de datos?",
 					options: [
 						"Acelerar el desarrollo al tener datos listos.",
 						"Asegurar que la base de datos de producción esté siempre vacía.",
@@ -153,7 +144,7 @@ const DevScreen = () => {
 				},
 				{
 					question:
-						"Al crear un script de seeding, ¿qué es lo primero que se suele hacer para evitar datos duplicados?",
+						"Al crear un script de seeding, ¿qué se hace primero para evitar datos duplicados?",
 					options: [
 						"Insertar los nuevos datos.",
 						"Hacer una copia de seguridad de las tablas.",
@@ -164,7 +155,7 @@ const DevScreen = () => {
 				},
 				{
 					question:
-						"Si la tabla `comments` tiene una clave foránea que apunta a `posts`, ¿en qué orden debes limpiar las tablas?",
+						"Si la tabla `comments` tiene una clave foránea que apunta a `posts`, ¿en qué orden limpias las tablas?",
 					options: [
 						"No importa el orden.",
 						"Primero `posts`, luego `comments`.",
