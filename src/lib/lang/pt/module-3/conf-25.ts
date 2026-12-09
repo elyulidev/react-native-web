@@ -61,7 +61,7 @@ bun add -d drizzle-kit@^0.31.11 babel-plugin-inline-import`,
 			language: "text",
 			code: `📦 tasks-app
  ├ 📂 db
- │  ├ 📜 index.ts          ← ligação SQLite + Drizzle
+ │  ├ 📜 index.ts          ← ligação SQLite + Drizzle + change listener
  │  └ 📜 schema.ts         ← a tabela tasks
  ├ 📂 drizzle              ← gerado pelo drizzle-kit
  ├ 📂 src
@@ -178,12 +178,20 @@ export type NewTask = typeof tasks.$inferInsert;`,
 			type: "code",
 			language: "typescript",
 			code: `// db/index.ts
-import * as SQLite from 'expo-sqlite';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
+import * as SQLite from 'expo-sqlite';
 import * as schema from './schema';
 
-export const expoDb = SQLite.openDatabaseSync('app.db');
+export const expoDb = SQLite.openDatabaseSync('tasks-app.db', {
+  // sem isto, o useLiveQuery nunca volta a executar
+  enableChangeListener: true,
+});
 export const db = drizzle(expoDb, { schema });`,
+		},
+		{
+			type: "callout",
+			alertType: "tip",
+			text: "`enableChangeListener: true` é a linha que faz o `useLiveQuery` funcionar. Sem ela, o `expo-sqlite` abre a base sem emitir notificações de mudança, o hook não recebe aviso nenhum e a lista **nunca volta a renderizar**: o `INSERT` fica gravado no disco, mas o ecrã continua a mostrar o mesmo até reiniciares a app. O nome é literal, está a escutar alterações da base para avisar a consulta.",
 		},
 		{
 			type: "callout",
@@ -271,13 +279,15 @@ CREATE TABLE \`tasks\` (
 		{ type: "subtitle", text: "10. O ecrã CRUD" },
 		{
 			type: "paragraph",
-			text: "Este ficheiro é o coração do projeto. Cada função corresponde a uma operação do CRUD e todas passam pelo cliente `db`.",
+			text: "Este ficheiro é o coração do projeto. Cada função corresponde a uma operação do CRUD e todas passam pelo cliente `db`. A leitura não a fazes tu: faz-a o `useLiveQuery`, que volta a executar a consulta cada vez que a tabela muda.",
 		},
 		{
 			type: "code",
 			language: "tsx",
 			code: `// src/app/index.tsx
-import { useCallback, useEffect, useState } from 'react';
+import { desc, eq } from 'drizzle-orm';
+import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -287,26 +297,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { desc, eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { tasks, type Task } from '../../db/schema';
 
 export default function TasksScreen() {
-  const [items, setItems] = useState<Task[]>([]);
+  const {
+    data: items,
+    error: queryError,
+    updatedAt,
+  } = useLiveQuery(db.select().from(tasks).orderBy(desc(tasks.id)));
   const [draft, setDraft] = useState('');
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const loadTasks = useCallback(async () => {
-    const rows = await db.select().from(tasks).orderBy(desc(tasks.id));
-    setItems(rows);
-  }, []);
-
-  useEffect(() => {
-    loadTasks()
-      .catch((e) => setError(e instanceof Error ? e.message : 'Não foi possível carregar as tarefas'))
-      .finally(() => setLoading(false));
-  }, [loadTasks]);
 
   async function addTask() {
     const description = draft.trim();
@@ -315,7 +316,7 @@ export default function TasksScreen() {
     try {
       await db.insert(tasks).values({ description });
       setDraft('');
-      await loadTasks();
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível criar a tarefa');
     }
@@ -324,7 +325,7 @@ export default function TasksScreen() {
   async function toggleTask(task: Task) {
     try {
       await db.update(tasks).set({ completed: !task.completed }).where(eq(tasks.id, task.id));
-      await loadTasks();
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível atualizar a tarefa');
     }
@@ -333,13 +334,13 @@ export default function TasksScreen() {
   async function deleteTask(id: number) {
     try {
       await db.delete(tasks).where(eq(tasks.id, id));
-      await loadTasks();
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível apagar a tarefa');
     }
   }
 
-  if (loading) {
+  if (updatedAt === undefined && queryError === undefined) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" />
@@ -348,6 +349,7 @@ export default function TasksScreen() {
   }
 
   const pending = items.filter((task) => !task.completed).length;
+  const displayedError = error ?? queryError?.message;
 
   return (
     <View style={styles.container}>
@@ -369,7 +371,7 @@ export default function TasksScreen() {
         </Pressable>
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {displayedError ? <Text style={styles.error}>{displayedError}</Text> : null}
 
       <FlatList
         data={items}
@@ -453,7 +455,7 @@ const styles = StyleSheet.create({
 			type: "list",
 			items: [
 				"**Criar**: `addTask` valida com `trim()` e faz `db.insert(tasks).values({ description })`. `completed` e `createdAt` são preenchidos pelos defaults.",
-				"**Ler**: `loadTasks` faz `db.select().from(tasks).orderBy(desc(tasks.id))` e guarda as linhas tipadas no estado.",
+				"**Ler**: `useLiveQuery(db.select().from(tasks).orderBy(desc(tasks.id)))` devolve `{ data, error, updatedAt }` e volta a correr a consulta sozinho cada vez que a tabela muda. Não é preciso `loadTasks()` nem voltar a buscar depois de escrever.",
 				"**Atualizar**: `toggleTask` faz `db.update(tasks).set({ completed: !task.completed }).where(...)`.",
 				"**Apagar**: `deleteTask` faz `db.delete(tasks).where(eq(tasks.id, id))`.",
 			],
@@ -489,6 +491,7 @@ const styles = StyleSheet.create({
 				"**Listas com chave estável**: `keyExtractor` usa o `id` da linha.",
 				"**Estilos tipados e organizados**: `StyleSheet.create` num único bloco no fim.",
 				"**Migrações versionadas**: a pasta `drizzle/` vai para o Git com o resto do código.",
+				"**Consultas reativas**: `useLiveQuery` mais `enableChangeListener: true` na ligação fazem o ecrã atualizar-se sozinho depois de cada escrita. Se te faltar essa opção, a base muda e a lista não.",
 				"**Uma única ligação**: `db/index.ts` centraliza a base para toda a app.",
 			],
 		},
